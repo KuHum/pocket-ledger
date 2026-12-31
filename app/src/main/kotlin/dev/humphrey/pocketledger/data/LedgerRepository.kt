@@ -72,6 +72,8 @@ class LedgerRepository(
         categoryId: Long,
         note: String,
         epochDay: Long,
+        timeMinutes: Int = 0,
+        recurring: Boolean = false,
     ) {
         val data = _data.value
         val txn = Transaction(
@@ -81,6 +83,8 @@ class LedgerRepository(
             categoryId = categoryId,
             note = note.trim(),
             epochDay = epochDay,
+            timeMinutes = timeMinutes,
+            recurring = recurring,
         )
         persist(data.copy(transactions = data.transactions + txn, nextId = data.nextId + 1))
     }
@@ -146,6 +150,10 @@ class LedgerRepository(
 
     fun transactionCountFor(categoryId: Long): Int =
         _data.value.transactions.count { it.categoryId == categoryId }
+
+    fun setFontScale(scale: Float) {
+        persist(_data.value.copy(fontScale = scale.coerceIn(0.8f, 1.4f)))
+    }
 
     fun setInitialBalance(cents: Long) {
         persist(_data.value.copy(initialBalanceCents = cents.coerceAtLeast(0L)))

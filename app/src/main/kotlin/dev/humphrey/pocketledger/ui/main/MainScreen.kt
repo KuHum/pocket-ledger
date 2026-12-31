@@ -1,6 +1,8 @@
 package dev.humphrey.pocketledger.ui.main
 
 import android.app.Activity
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
@@ -29,9 +32,11 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -61,6 +66,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -70,9 +76,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.humphrey.pocketledger.R
 import dev.humphrey.pocketledger.data.EntryType
 import dev.humphrey.pocketledger.data.LedgerRepository
 import dev.humphrey.pocketledger.ui.LedgerViewModel
+import dev.humphrey.pocketledger.ui.budget.NewBudgetScreen
 import dev.humphrey.pocketledger.ui.budgets.BudgetsTab
 import dev.humphrey.pocketledger.ui.insights.InsightsTab
 import dev.humphrey.pocketledger.ui.monthLabel
@@ -89,9 +97,9 @@ import kotlinx.coroutines.launch
 
 enum class MainTab(val label: String, val icon: ImageVector) {
     HOME("Home", Icons.Default.Home),
-    INSIGHT("Insight", Icons.Default.Star),
-    BUDGETS("Budgets", Icons.Default.List),
-    MORE("More", Icons.Default.Settings),
+    INSIGHT("Insight", Icons.Default.PieChart),
+    BUDGETS("Budgets", Icons.Default.AccountBalance),
+    MORE("More", Icons.Default.Tune),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -111,6 +119,7 @@ fun MainScreen(
 
     var tab by rememberSaveable { mutableStateOf(MainTab.HOME) }
     var showSheet by remember { mutableStateOf(false) }
+    var showNewBudget by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
 
@@ -125,6 +134,21 @@ fun MainScreen(
             drawerState.isOpen
     }
 
+    BackHandler(enabled = showNewBudget) { showNewBudget = false }
+
+    if (showNewBudget) {
+        NewBudgetScreen(
+            initialBalance = data.initialBalanceCents,
+            onBack = { showNewBudget = false },
+            onNext = { cents ->
+                viewModel.setInitialBalance(cents)
+                showNewBudget = false
+                tab = MainTab.BUDGETS
+            },
+        )
+        return
+    }
+
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
@@ -136,7 +160,7 @@ fun MainScreen(
                     scope.launch { drawerState.close() }
                 },
                 onCreateBudget = {
-                    tab = MainTab.BUDGETS
+                    showNewBudget = true
                     scope.launch { drawerState.close() }
                 },
                 onOpenTransactions = {
@@ -204,6 +228,7 @@ fun MainScreen(
                             onClearAll = viewModel::clearAll,
                             onManageCategories = onManageCategories,
                             onSetInitialBalance = viewModel::setInitialBalance,
+                            onSetFontScale = viewModel::setFontScale,
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
@@ -402,8 +427,11 @@ private fun DrawerContent(
                 modifier = Modifier.size(52.dp).clip(CircleShape).background(Color.White),
                 contentAlignment = Alignment.Center,
             ) {
-                // Placeholder until the generated logo is dropped in.
-                Text("\uD83D\uDCB0", fontSize = 24.sp)
+                Image(
+                    painter = painterResource(R.drawable.logo),
+                    contentDescription = "Pocket Ledger logo",
+                    modifier = Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)),
+                )
             }
             Spacer(Modifier.width(12.dp))
             Column {

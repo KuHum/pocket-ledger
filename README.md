@@ -21,9 +21,9 @@ scratch in Compose with original code and assets.
 |---|---|---|
 | ![Home](docs/screenshots/home.png) | ![Blocks](docs/screenshots/home-budgets.png) | ![Insight](docs/screenshots/insights.png) |
 
-| Add expense | Transactions | Menu |
+| Add expense | New budget | Menu |
 |---|---|---|
-| ![Add](docs/screenshots/add-transaction.png) | ![Transactions](docs/screenshots/transactions.png) | ![Menu](docs/screenshots/drawer.png) |
+| ![Add](docs/screenshots/add-transaction.png) | ![New budget](docs/screenshots/new-budget.png) | ![Menu](docs/screenshots/drawer.png) |
 
 | Budgets | More |
 |---|---|
@@ -54,6 +54,7 @@ The summary cards mirror a monthly-planner model, so they always reconcile:
   categories that still have transactions
 - **Transactions** — a searchable list of every entry, grouped by day
 - **Search** — filter the month by category, note or amount
+- **Text size** — 80%–140% from More, applied to text only (not spacing)
 - **CSV export** and a confirmed delete-all
 - **Period drawer** — jump to any of the last six months
 

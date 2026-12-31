@@ -25,6 +25,10 @@ data class Transaction(
     val note: String = "",
     /** Days since 1970-01-01, so the value is timezone independent. */
     val epochDay: Long,
+    /** Minutes since midnight, for the time shown on the entry form. */
+    val timeMinutes: Int = 0,
+    /** Marks the entry as a repeating one (stored for now, not yet scheduled). */
+    val recurring: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
 )
 
@@ -46,6 +50,8 @@ data class LedgerData(
     val seeded: Boolean = false,
     /** Money already in the wallet before this ledger started. */
     val initialBalanceCents: Long = 0L,
+    /** User text-size multiplier (1.0 = default). */
+    val fontScale: Float = 1f,
 ) {
     fun category(id: Long): Category? = categories.firstOrNull { it.id == id }
 

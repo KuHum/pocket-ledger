@@ -28,6 +28,8 @@ class LedgerViewModel(private val repository: LedgerRepository) : ViewModel() {
 
     fun setInitialBalance(cents: Long) = repository.setInitialBalance(cents)
 
+    fun setFontScale(scale: Float) = repository.setFontScale(scale)
+
     fun saveTransaction(
         existingId: Long?,
         amountCents: Long,
@@ -35,9 +37,11 @@ class LedgerViewModel(private val repository: LedgerRepository) : ViewModel() {
         categoryId: Long,
         note: String,
         date: LocalDate,
+        timeMinutes: Int = 0,
+        recurring: Boolean = false,
     ) {
         if (existingId == null) {
-            repository.addTransaction(amountCents, type, categoryId, note, date.toEpochDay())
+            repository.addTransaction(amountCents, type, categoryId, note, date.toEpochDay(), timeMinutes, recurring)
         } else {
             val existing = data.value.transactions.firstOrNull { it.id == existingId } ?: return
             repository.updateTransaction(
@@ -47,6 +51,8 @@ class LedgerViewModel(private val repository: LedgerRepository) : ViewModel() {
                     categoryId = categoryId,
                     note = note.trim(),
                     epochDay = date.toEpochDay(),
+                    timeMinutes = timeMinutes,
+                    recurring = recurring,
                 )
             )
         }

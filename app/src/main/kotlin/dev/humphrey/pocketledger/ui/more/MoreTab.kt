@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Share
@@ -57,6 +58,7 @@ import dev.humphrey.pocketledger.ui.theme.PinkAccent
 import dev.humphrey.pocketledger.ui.theme.TrackGrey
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlin.math.roundToInt
 
 @Composable
 fun MoreTab(
@@ -65,6 +67,7 @@ fun MoreTab(
     onClearAll: () -> Unit,
     onManageCategories: () -> Unit,
     onSetInitialBalance: (Long) -> Unit,
+    onSetFontScale: (Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -104,6 +107,26 @@ fun MoreTab(
                     label = "Export CSV",
                     onClick = { shareCsv(context, data) },
                 )
+                Divider()
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Default.FormatSize, contentDescription = null, tint = Navy, modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.width(18.dp))
+                    Text("Font size", color = Navy, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { onSetFontScale(data.fontScale - 0.05f) }) {
+                        Text("A−", color = Navy, fontSize = 15.sp)
+                    }
+                    Text(
+                        "${(data.fontScale * 100).roundToInt()}%",
+                        color = NavyMuted,
+                        fontSize = 13.sp,
+                    )
+                    TextButton(onClick = { onSetFontScale(data.fontScale + 0.05f) }) {
+                        Text("A+", color = Navy, fontSize = 15.sp)
+                    }
+                }
             }
         }
         item {
