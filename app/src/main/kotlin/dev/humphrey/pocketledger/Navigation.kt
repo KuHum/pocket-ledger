@@ -1,17 +1,15 @@
 package dev.humphrey.pocketledger
 
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
+import dev.humphrey.pocketledger.data.LedgerRepository
+import dev.humphrey.pocketledger.ui.entry.AddEditScreen
 import dev.humphrey.pocketledger.ui.main.MainScreen
 
 @Composable
-fun MainNavigation() {
+fun MainNavigation(repository: LedgerRepository) {
   val backStack = rememberNavBackStack(Main)
 
   NavDisplay(
@@ -20,7 +18,18 @@ fun MainNavigation() {
     entryProvider =
       entryProvider {
         entry<Main> {
-          MainScreen(onItemClick = { navKey -> backStack.add(navKey) })
+          MainScreen(
+            repository = repository,
+            onAddTransaction = { backStack.add(AddEdit()) },
+            onEditTransaction = { id -> backStack.add(AddEdit(id)) },
+          )
+        }
+        entry<AddEdit> { key ->
+          AddEditScreen(
+            repository = repository,
+            transactionId = key.transactionId,
+            onDone = { backStack.removeLastOrNull() },
+          )
         }
       },
   )

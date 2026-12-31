@@ -1,105 +1,115 @@
 package dev.humphrey.pocketledger.ui.main
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation3.runtime.NavKey
-import dev.humphrey.pocketledger.R
-import dev.humphrey.pocketledger.data.DefaultDataRepository
-import dev.humphrey.pocketledger.ui.theme.PocketLedgerTheme
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.humphrey.pocketledger.data.LedgerRepository
+import dev.humphrey.pocketledger.ui.LedgerViewModel
+import dev.humphrey.pocketledger.ui.budgets.BudgetsTab
+import dev.humphrey.pocketledger.ui.insights.InsightsTab
+import dev.humphrey.pocketledger.ui.overview.OverviewTab
+import dev.humphrey.pocketledger.ui.settings.SettingsTab
+
+enum class MainTab(val label: String, val icon: ImageVector) {
+    OVERVIEW("Home", Icons.Default.Home),
+    BUDGETS("Budgets", Icons.Default.List),
+    INSIGHTS("Insights", Icons.Default.Star),
+    SETTINGS("Settings", Icons.Default.Settings),
+}
 
 @Composable
 fun MainScreen(
-  onItemClick: (NavKey) -> Unit,
-  modifier: Modifier = Modifier,
-  viewModel: MainScreenViewModel = viewModel { MainScreenViewModel(DefaultDataRepository()) },
+    repository: LedgerRepository,
+    onAddTransaction: () -> Unit,
+    onEditTransaction: (Long) -> Unit,
 ) {
-  val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-  when (val state = uiState) {
-    MainScreenUiState.Loading -> {
-      Box(
-        modifier = modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-      ) {
-        CircularProgressIndicator()
-      }
+    val viewModel: LedgerViewModel = viewModel(
+        factory = viewModelFactory { initializer { LedgerViewModel(repository) } }
+    )
+    val data by viewModel.data.collectAsStateWithLifecycle()
+    val ready by viewModel.ready.collectAsStateWithLifecycle()
+    val month by viewModel.month.collectAsStateWithLifecycle()
+    var tab by rememberSaveable { mutableStateOf(MainTab.OVERVIEW) }
+
+    Scaffold(
+        bottomBar = {
+            NavigationBar {
+                MainTab.entries.forEach { item ->
+                    NavigationBarItem(
+                        selected = tab == item,
+                        onClick = { tab = item },
+                        icon = { Icon(item.icon, contentDescription = item.label) },
+                        label = { Text(item.label) },
+                    )
+                }
+            }
+        },
+        floatingActionButton = {
+            if (tab == MainTab.OVERVIEW) {
+                FloatingActionButton(onClick = onAddTransaction) {
+                    Icon(Icons.Default.Add, contentDescription = "Add transaction")
+                }
+            }
+        },
+    ) { padding ->
+        if (!ready) {
+            Box(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator()
+            }
+        } else {
+            when (tab) {
+                MainTab.OVERVIEW -> OverviewTab(
+                    data = data,
+                    month = month,
+                    onShiftMonth = viewModel::shiftMonth,
+                    onEdit = onEditTransaction,
+                    modifier = Modifier.padding(padding),
+                )
+                MainTab.BUDGETS -> BudgetsTab(
+                    data = data,
+                    month = month,
+                    onSetBudget = viewModel::setBudget,
+                    modifier = Modifier.padding(padding),
+                )
+                MainTab.INSIGHTS -> InsightsTab(
+                    data = data,
+                    month = month,
+                    modifier = Modifier.padding(padding),
+                )
+                MainTab.SETTINGS -> SettingsTab(
+                    data = data,
+                    onClearAll = viewModel::clearAll,
+                    modifier = Modifier.padding(padding),
+                )
+            }
+        }
     }
-    is MainScreenUiState.Success -> {
-      MainScreen(data = state.data, modifier = modifier)
-    }
-    is MainScreenUiState.Error -> {
-      Text("Error loading data: ${state.throwable.message}")
-    }
-  }
 }
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun MainScreen(data: List<String>, modifier: Modifier = Modifier) {
-  Scaffold(
-    modifier = modifier,
-    topBar = {
-      CenterAlignedTopAppBar(
-        title = { Text(stringResource(R.string.app_name)) },
-        colors = TopAppBarDefaults.topAppBarColors(
-          containerColor = MaterialTheme.colorScheme.primaryContainer,
-          titleContentColor = MaterialTheme.colorScheme.primary
-        )
-      )
-    }
-  ) { innerPadding ->
-
-    // App Content
-
-    Column(
-      modifier = Modifier.padding(innerPadding),
-      verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-      data.forEach { Greeting(it) }
-      Button(
-        modifier = Modifier.padding(24.dp, 24.dp),
-        onClick = { /* Button clicked */ }
-      ) {
-        Text("OK")
-      }
-
-      // TODO: Extend app UI with more Jetpack Compose UI elements here
-
-    }
-  }
-}
-
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-  Text(
-    text = "Hello $name !",
-    modifier = modifier.padding(16.dp, 16.dp),
-    style = MaterialTheme.typography.bodyLarge
-  )
-}
-
-@Preview(showBackground = true, showSystemUi = true)
-@Composable
-fun MainScreenPreview() {
-  PocketLedgerTheme { MainScreen(listOf("Android")) }
-}
-

@@ -14,9 +14,15 @@ class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
 
+    val repository = (application as PocketLedgerApp).repository
+
     enableEdgeToEdge()
     setContent {
-      PocketLedgerTheme { Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { MainNavigation() } }
+      PocketLedgerTheme {
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+          MainNavigation(repository)
+        }
+      }
     }
   }
 }
