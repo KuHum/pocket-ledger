@@ -10,8 +10,14 @@ Built with Kotlin and Jetpack Compose, using the modern Android stack:
 |---|---|
 | Build | AGP 9.0.1, Gradle 9.1, Kotlin 2.3.20 |
 | UI | Jetpack Compose (BOM 2026.03.01), Material 3, Navigation 3 |
-| Storage | Room |
+| Storage | JSON via kotlinx.serialization (on-device only) |
 | Min / target SDK | 26 / 36 |
+
+## Screenshots
+
+| Home | Add transaction | Budgets | Insights |
+|---|---|---|---|
+| ![Home](docs/screenshots/home.png) | ![Add](docs/screenshots/add-transaction.png) | ![Budgets](docs/screenshots/budgets.png) | ![Insights](docs/screenshots/insights.png) |
 
 ## Features
 

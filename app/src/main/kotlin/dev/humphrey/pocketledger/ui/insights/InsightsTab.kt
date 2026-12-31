@@ -223,18 +223,20 @@ private fun TrendChart(trend: List<Triple<YearMonth, Long, Long>>, maxValue: Lon
 
 @Composable
 private fun Bar(fraction: Float, color: Color) {
-    Box(
-        modifier = Modifier
-            .width(9.dp)
-            .fillMaxHeightCompat(fraction)
-            .clip(RoundedCornerShape(4.dp))
-            .background(color),
-    )
+    if (fraction <= 0f) {
+        // Nothing happened this month: leave the slot empty rather than
+        // drawing a sliver that reads as a tiny amount.
+        Spacer(Modifier.width(9.dp))
+    } else {
+        Box(
+            modifier = Modifier
+                .width(9.dp)
+                .fillMaxHeight(fraction.coerceIn(0.02f, 1f))
+                .clip(RoundedCornerShape(4.dp))
+                .background(color),
+        )
+    }
 }
-
-/** fillMaxHeight(f) with a floor so empty months still show a sliver. */
-private fun Modifier.fillMaxHeightCompat(fraction: Float): Modifier =
-    this.then(Modifier.fillMaxHeight(fraction.coerceIn(0.02f, 1f)))
 
 @Composable
 private fun LegendDot(color: Color) {
