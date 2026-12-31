@@ -17,13 +17,17 @@ scratch in Compose with original code and assets.
 
 ## Screenshots
 
-| Home | Add expense | Insight |
+| Home | Budget blocks | Insight |
 |---|---|---|
-| ![Home](docs/screenshots/home.png) | ![Add](docs/screenshots/add-transaction.png) | ![Insight](docs/screenshots/insights.png) |
+| ![Home](docs/screenshots/home.png) | ![Blocks](docs/screenshots/home-budgets.png) | ![Insight](docs/screenshots/insights.png) |
 
-| Budgets | More | Menu |
+| Add expense | Transactions | Menu |
 |---|---|---|
-| ![Budgets](docs/screenshots/budgets.png) | ![More](docs/screenshots/more.png) | ![Menu](docs/screenshots/drawer.png) |
+| ![Add](docs/screenshots/add-transaction.png) | ![Transactions](docs/screenshots/transactions.png) | ![Menu](docs/screenshots/drawer.png) |
+
+| Budgets | More |
+|---|---|
+| ![Budgets](docs/screenshots/budgets.png) | ![More](docs/screenshots/more.png) |
 
 ## How the numbers relate
 
@@ -42,11 +46,13 @@ The summary cards mirror a monthly-planner model, so they always reconcile:
 
 - **Transactions** — income and expenses with category, description and date
 - **Overview** — initial balance, saving and budget gauges, six summary cards,
-  sortable/filterable list grouped by day or category
+  income by category, and a per-category budget block with Spent / Planned /
+  Remaining and a colour-coded percentage bar (green, yellow at 100%, red over)
 - **Budgets** — a monthly limit per category with progress and overspend warnings
 - **Insight** — donut breakdown by category and a six-month income/expense trend
 - **Categories** — emoji, colour and direction, with guards against deleting
   categories that still have transactions
+- **Transactions** — a searchable list of every entry, grouped by day
 - **Search** — filter the month by category, note or amount
 - **CSV export** and a confirmed delete-all
 - **Period drawer** — jump to any of the last six months

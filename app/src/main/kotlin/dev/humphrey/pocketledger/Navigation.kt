@@ -8,6 +8,7 @@ import dev.humphrey.pocketledger.data.LedgerRepository
 import dev.humphrey.pocketledger.ui.categories.CategoriesScreen
 import dev.humphrey.pocketledger.ui.entry.AddEditScreen
 import dev.humphrey.pocketledger.ui.main.MainScreen
+import dev.humphrey.pocketledger.ui.transactions.TransactionsScreen
 
 @Composable
 fun MainNavigation(repository: LedgerRepository) {
@@ -22,7 +23,7 @@ fun MainNavigation(repository: LedgerRepository) {
           MainScreen(
             repository = repository,
             onAddTransaction = { type -> backStack.add(AddEdit(initialType = type)) },
-            onEditTransaction = { id -> backStack.add(AddEdit(transactionId = id)) },
+            onOpenTransactions = { backStack.add(Transactions) },
             onManageCategories = { backStack.add(Categories) },
           )
         }
@@ -33,6 +34,14 @@ fun MainNavigation(repository: LedgerRepository) {
             initialType = key.initialType,
             onManageCategories = { backStack.add(Categories) },
             onDone = { backStack.removeLastOrNull() },
+          )
+        }
+        entry<Transactions> {
+          TransactionsScreen(
+            repository = repository,
+            onEdit = { id -> backStack.add(AddEdit(transactionId = id)) },
+            onAdd = { type -> backStack.add(AddEdit(initialType = type)) },
+            onBack = { backStack.removeLastOrNull() },
           )
         }
         entry<Categories> {

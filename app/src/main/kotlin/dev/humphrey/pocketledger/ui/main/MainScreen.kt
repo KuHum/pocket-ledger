@@ -102,7 +102,7 @@ enum class MainTab(val label: String, val icon: ImageVector) {
 fun MainScreen(
     repository: LedgerRepository,
     onAddTransaction: (EntryType) -> Unit,
-    onEditTransaction: (Long) -> Unit,
+    onOpenTransactions: () -> Unit,
     onManageCategories: () -> Unit,
 ) {
     val viewModel: LedgerViewModel = viewModel(
@@ -147,6 +147,10 @@ fun MainScreen(
                     scope.launch { drawerState.close() }
                     onManageCategories()
                 },
+                onOpenTransactions = {
+                    scope.launch { drawerState.close() }
+                    onOpenTransactions()
+                },
                 onOpenSettings = {
                     tab = MainTab.MORE
                     scope.launch { drawerState.close() }
@@ -182,8 +186,8 @@ fun MainScreen(
                             data = data,
                             month = month,
                             query = query,
-                            onEdit = onEditTransaction,
-                            onAdd = { showSheet = true },
+                            onAdd = { type -> onAddTransaction(type) },
+                            onOpenTransactions = onOpenTransactions,
                             onSetInitialBalance = viewModel::setInitialBalance,
                             modifier = Modifier.fillMaxSize(),
                         )
@@ -362,6 +366,7 @@ private fun DrawerContent(
     onSelectMonth: (YearMonth) -> Unit,
     onAdd: () -> Unit,
     onManageCategories: () -> Unit,
+    onOpenTransactions: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     Column(
@@ -388,17 +393,20 @@ private fun DrawerContent(
             Text("Add a transaction", color = Color.White, fontWeight = FontWeight.Medium)
         }
 
+        val current = YearMonth.now()
         (0..5).forEach { back ->
-            val item = month.minusMonths(back.toLong())
+            val item = current.minusMonths(back.toLong())
             DrawerRow(
                 label = if (back == 0) "This month · ${monthLabel(item)}" else monthLabel(item),
                 icon = Icons.Default.DateRange,
-                highlighted = back == 0,
+                highlighted = item == month,
                 onClick = { onSelectMonth(item) },
             )
         }
 
         Spacer(Modifier.height(8.dp))
+        DrawerSection("Manage")
+        DrawerRow("My transactions", Icons.Default.List, onClick = onOpenTransactions)
         DrawerRow("Categories", Icons.Default.List, onClick = onManageCategories)
         DrawerRow("Settings", Icons.Default.Settings, onClick = onOpenSettings)
 
@@ -437,4 +445,14 @@ private fun DrawerRow(
         )
         Icon(Icons.Default.KeyboardArrowRight, contentDescription = null, tint = NavyMuted)
     }
+}
+
+@Composable
+private fun DrawerSection(title: String) {
+    Text(
+        text = title,
+        color = Orange.copy(alpha = 0.6f),
+        fontSize = 13.sp,
+        modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp),
+    )
 }

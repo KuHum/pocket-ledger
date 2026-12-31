@@ -14,3 +14,6 @@ import kotlinx.serialization.Serializable
 
 /** Manage the category list. */
 @Serializable data object Categories : NavKey
+
+/** The full transaction list, grouped by day. */
+@Serializable data object Transactions : NavKey

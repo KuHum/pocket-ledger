@@ -24,7 +24,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Star
@@ -33,7 +32,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -57,12 +55,11 @@ import androidx.compose.ui.unit.sp
 import dev.humphrey.pocketledger.data.Category
 import dev.humphrey.pocketledger.data.EntryType
 import dev.humphrey.pocketledger.data.LedgerData
-import dev.humphrey.pocketledger.data.Transaction
 import dev.humphrey.pocketledger.ui.amountForInput
-import dev.humphrey.pocketledger.ui.dayLabel
 import dev.humphrey.pocketledger.ui.formatMoney
 import dev.humphrey.pocketledger.ui.formatPercent
 import dev.humphrey.pocketledger.ui.parseAmountToCents
+import dev.humphrey.pocketledger.ui.theme.DangerRed
 import dev.humphrey.pocketledger.ui.theme.GreenAccent
 import dev.humphrey.pocketledger.ui.theme.GreenBorder
 import dev.humphrey.pocketledger.ui.theme.GreenTint
@@ -74,15 +71,18 @@ import dev.humphrey.pocketledger.ui.theme.PinkAccent
 import dev.humphrey.pocketledger.ui.theme.PinkBorder
 import dev.humphrey.pocketledger.ui.theme.PinkTint
 import dev.humphrey.pocketledger.ui.theme.TrackGrey
+import dev.humphrey.pocketledger.ui.theme.WarningYellow
 import java.time.YearMonth
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @Composable
 fun OverviewTab(
     data: LedgerData,
     month: YearMonth,
     query: String,
-    onEdit: (Long) -> Unit,
-    onAdd: () -> Unit,
+    onAdd: (EntryType) -> Unit,
+    onOpenTransactions: () -> Unit,
     onSetInitialBalance: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -104,45 +104,51 @@ fun OverviewTab(
 
     var sortDescending by rememberSaveable { mutableStateOf(true) }
     var filter by rememberSaveable { mutableStateOf(0) } // 0 all, 1 expenses, 2 income
-    var collapsed by rememberSaveable { mutableStateOf(false) }
-    var groupByCategory by rememberSaveable { mutableStateOf(false) }
+    var onlyActive by rememberSaveable { mutableStateOf(true) }
+    var showIncome by rememberSaveable { mutableStateOf(true) }
+    var showExpense by rememberSaveable { mutableStateOf(true) }
     var editingInitial by remember { mutableStateOf(false) }
 
-    val visible = remember(monthEntries, query, filter, sortDescending) {
+    val incomeByCategory = remember(monthEntries, data.categories, query) {
         monthEntries
-            .filter { txn ->
-                when (filter) {
-                    1 -> txn.type == EntryType.EXPENSE
-                    2 -> txn.type == EntryType.INCOME
-                    else -> true
+            .filter { it.type == EntryType.INCOME }
+            .groupBy { it.categoryId }
+            .mapNotNull { (id, entries) ->
+                val category = data.category(id) ?: return@mapNotNull null
+                if (query.isNotBlank() && !category.name.contains(query, ignoreCase = true)) {
+                    return@mapNotNull null
                 }
+                category to entries.sumOf { it.amountCents }
             }
-            .filter { txn ->
-                if (query.isBlank()) true
-                else {
-                    val category = data.category(txn.categoryId)?.name.orEmpty()
-                    category.contains(query, ignoreCase = true) ||
-                        txn.note.contains(query, ignoreCase = true) ||
-                        formatMoney(txn.amountCents).contains(query, ignoreCase = true)
+            .let { list -> if (sortDescending) list.sortedByDescending { it.second } else list.sortedBy { it.second } }
+    }
+
+    val expenseBlocks = remember(monthEntries, data.categories, data.budgets, query, sortDescending) {
+        data.categories
+            .filter { it.type == EntryType.EXPENSE }
+            .mapNotNull { category ->
+                val spent = monthEntries
+                    .filter { it.categoryId == category.id && it.type == EntryType.EXPENSE }
+                    .sumOf { it.amountCents }
+                val planned = data.budgetFor(category.id, monthKey)?.limitCents ?: 0L
+                if (query.isNotBlank() && !category.name.contains(query, ignoreCase = true)) {
+                    return@mapNotNull null
                 }
+                if (onlyActive && spent == 0L && planned == 0L) return@mapNotNull null
+                Triple(category, spent, planned)
             }
-            .sortedWith(
-                if (sortDescending) {
-                    compareByDescending<Transaction> { it.epochDay }.thenByDescending { it.createdAt }
-                } else {
-                    compareBy<Transaction> { it.epochDay }.thenBy { it.createdAt }
-                }
-            )
+            .let { list ->
+                if (sortDescending) list.sortedByDescending { it.third }
+                else list.sortedBy { it.third }
+            }
     }
 
     LazyColumn(
         modifier = modifier,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        item {
-            InitialBalanceStrip(initial) { editingInitial = true }
-        }
+        item { InitialBalanceStrip(initial) { editingInitial = true } }
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -151,8 +157,8 @@ fun OverviewTab(
             ) {
                 Gauge(
                     label = "Saving",
-                    value = (if (saving >= 0) "+" else "−") + formatMoney(kotlin.math.abs(saving)),
-                    fraction = if (netDisposable > 0) (saving.toDouble() / netDisposable) else 0.0,
+                    value = (if (saving >= 0) "+" else "−") + formatMoney(abs(saving)),
+                    fraction = if (netDisposable > 0) saving.toDouble() / netDisposable else 0.0,
                     color = GreenAccent,
                     modifier = Modifier.weight(1f),
                 )
@@ -189,8 +195,10 @@ fun OverviewTab(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 SquareAction(Icons.Default.List) { sortDescending = !sortDescending }
-                SquareAction(if (collapsed) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowUp) {
-                    collapsed = !collapsed
+                SquareAction(Icons.Default.KeyboardArrowUp) {
+                    val next = !(showIncome && showExpense)
+                    showIncome = next
+                    showExpense = next
                 }
                 OutlinedButton(
                     onClick = { filter = (filter + 1) % 3 },
@@ -205,45 +213,79 @@ fun OverviewTab(
                         color = Navy,
                     )
                 }
-                SquareAction(Icons.Default.Star, tint = if (groupByCategory) Orange else Navy) {
-                    groupByCategory = !groupByCategory
+                SquareAction(Icons.Default.Star, tint = if (onlyActive) Orange else Navy) {
+                    onlyActive = !onlyActive
                 }
             }
         }
 
-        if (!collapsed) {
-            if (visible.isEmpty()) {
-                item {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text("\uD83D\uDCB8", fontSize = 40.sp)
-                        Text("Nothing recorded yet", color = Navy, fontWeight = FontWeight.Medium)
-                        Text("Tap + to add your first entry", color = NavyMuted, fontSize = 13.sp)
-                    }
-                }
-            } else {
-                val groups: Map<String, List<Transaction>> = if (groupByCategory) {
-                    visible.groupBy { data.category(it.categoryId)?.name ?: "Other" }
-                } else {
-                    visible.groupBy { it.epochDay.toString() }
-                }
-                groups.forEach { (key, entries) ->
-                    item(key = "header-$key") {
-                        SectionHeader(
-                            title = if (groupByCategory) key else dayLabel(key.toLong()),
-                            total = entries.sumOf { if (it.type == EntryType.INCOME) it.amountCents else -it.amountCents },
-                            onAdd = onAdd,
+        if (filter != 1) {
+            item {
+                SectionHeader(
+                    title = "Net Disposable Income",
+                    total = income,
+                    expanded = showIncome,
+                    onToggle = { showIncome = !showIncome },
+                    onAdd = { onAdd(EntryType.INCOME) },
+                )
+            }
+            if (showIncome) {
+                if (incomeByCategory.isEmpty()) {
+                    item {
+                        Text(
+                            "No income this month",
+                            color = NavyMuted,
+                            fontSize = 14.sp,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
                         )
                     }
-                    items(entries, key = { it.id }) { txn ->
-                        TransactionRow(txn, data.category(txn.categoryId), onClick = { onEdit(txn.id) })
+                } else {
+                    items(incomeByCategory, key = { it.first.id }) { (category, amount) ->
+                        IncomeRow(category, amount, onClick = onOpenTransactions)
                     }
                 }
             }
         }
 
+        if (filter != 2) {
+            item {
+                SectionHeader(
+                    title = "Total Expenditure",
+                    total = expense,
+                    expanded = showExpense,
+                    onToggle = { showExpense = !showExpense },
+                    onAdd = { onAdd(EntryType.EXPENSE) },
+                )
+            }
+            if (showExpense) {
+                if (expenseBlocks.isEmpty()) {
+                    item {
+                        Text(
+                            "No budgeted or spent categories this month",
+                            color = NavyMuted,
+                            fontSize = 14.sp,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
+                        )
+                    }
+                } else {
+                    items(expenseBlocks, key = { it.first.id }) { (category, spent, planned) ->
+                        BudgetBlock(
+                            category = category,
+                            spent = spent,
+                            planned = planned,
+                            onAdd = { onAdd(EntryType.EXPENSE) },
+                            onOpen = onOpenTransactions,
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            TextButton(onClick = onOpenTransactions, modifier = Modifier.fillMaxWidth()) {
+                Text("View all transactions", color = Orange)
+            }
+        }
         item { Spacer(Modifier.height(72.dp)) }
     }
 
@@ -363,20 +405,31 @@ private fun SquareAction(
 }
 
 @Composable
-private fun SectionHeader(title: String, total: Long, onAdd: () -> Unit) {
+private fun SectionHeader(
+    title: String,
+    total: Long,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    onAdd: () -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
             .background(Lavender)
-            .padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
+            .padding(start = 8.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, tint = Orange)
-        Spacer(Modifier.width(6.dp))
+        IconButton(onClick = onToggle) {
+            Icon(
+                if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                contentDescription = null,
+                tint = Orange,
+            )
+        }
         Column(Modifier.weight(1f)) {
             Text(title, color = Orange, fontSize = 15.sp)
-            Text(formatMoney(kotlin.math.abs(total)), color = Orange, fontSize = 16.sp)
+            Text(formatMoney(total), color = Orange, fontSize = 16.sp)
         }
         IconButton(onClick = onAdd) {
             Icon(Icons.Default.Add, contentDescription = "Add", tint = GreenAccent)
@@ -385,9 +438,7 @@ private fun SectionHeader(title: String, total: Long, onAdd: () -> Unit) {
 }
 
 @Composable
-private fun TransactionRow(txn: Transaction, category: Category?, onClick: () -> Unit) {
-    val resolved = category ?: Category(0, "Unknown", "\u2753", 0xFF78909C, txn.type)
-    val accent = Color(resolved.color.toInt())
+private fun IncomeRow(category: Category, amount: Long, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -396,11 +447,11 @@ private fun TransactionRow(txn: Transaction, category: Category?, onClick: () ->
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            modifier = Modifier.size(44.dp).clip(CircleShape).background(accent),
+            modifier = Modifier.size(44.dp).clip(CircleShape).background(Color(category.color.toInt())),
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                resolved.name.take(1).uppercase(),
+                category.name.take(1).uppercase(),
                 color = Color.White,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 18.sp,
@@ -408,18 +459,103 @@ private fun TransactionRow(txn: Transaction, category: Category?, onClick: () ->
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(resolved.name, color = Navy, fontSize = 16.sp)
+            Text(category.name, color = Navy, fontSize = 16.sp)
+            Text("Income", color = NavyMuted, fontSize = 13.sp)
+        }
+        Text(formatMoney(amount), color = Navy, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
+private fun BudgetBlock(
+    category: Category,
+    spent: Long,
+    planned: Long,
+    onAdd: () -> Unit,
+    onOpen: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onOpen)
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(category.name, color = Navy, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            IconButton(onClick = onAdd) {
+                Icon(Icons.Default.Add, contentDescription = "Add", tint = GreenAccent)
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            MiniStat("Budget Spent", formatMoney(spent))
+            MiniStat("Budget Planned", formatMoney(planned), bold = true)
+            MiniStat("Remaining", formatMoney(planned - spent))
+        }
+        Spacer(Modifier.height(10.dp))
+        if (planned > 0) {
+            BudgetBar(spent = spent, planned = planned)
+        } else {
             Text(
-                text = txn.note.ifBlank { if (txn.type == EntryType.INCOME) "Income" else "Expense" },
+                "No budget set — add one in Budgets",
                 color = NavyMuted,
-                fontSize = 13.sp,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(vertical = 4.dp),
             )
         }
+        Spacer(Modifier.height(4.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(TrackGrey))
+    }
+}
+
+@Composable
+private fun MiniStat(label: String, value: String, bold: Boolean = false) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, color = NavyMuted, fontSize = 12.sp)
         Text(
-            text = (if (txn.type == EntryType.INCOME) "+" else "") + formatMoney(txn.amountCents),
+            value,
             color = Navy,
             fontSize = 16.sp,
-            fontWeight = FontWeight.Medium,
+            fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+        )
+    }
+}
+
+@Composable
+private fun BudgetBar(spent: Long, planned: Long) {
+    val fraction = if (planned > 0) spent.toDouble() / planned else if (spent > 0) 1.0 else 0.0
+    val color = when {
+        planned == 0L && spent == 0L -> TrackGrey
+        fraction > 1.0 -> DangerRed
+        fraction >= 0.999 -> WarningYellow
+        else -> GreenAccent
+    }
+    val textColor = if (fraction > 1.0) Color.White else Navy
+    val percent = fraction * 100.0
+    val label = if (abs(percent - percent.roundToInt()) < 0.005) {
+        "${percent.roundToInt()} %"
+    } else {
+        String.format(java.util.Locale.US, "%.2f %%", percent)
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(20.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(TrackGrey),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(fraction.coerceIn(0.0, 1.0).toFloat())
+                .height(20.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(color),
+        )
+        Text(
+            text = label,
+            color = textColor,
+            fontSize = 12.sp,
+            modifier = Modifier.align(Alignment.Center),
         )
     }
 }
