@@ -22,6 +22,12 @@ class LedgerViewModel(private val repository: LedgerRepository) : ViewModel() {
         _month.value = _month.value.plusMonths(months)
     }
 
+    fun setMonth(month: YearMonth) {
+        _month.value = month
+    }
+
+    fun setInitialBalance(cents: Long) = repository.setInitialBalance(cents)
+
     fun saveTransaction(
         existingId: Long?,
         amountCents: Long,

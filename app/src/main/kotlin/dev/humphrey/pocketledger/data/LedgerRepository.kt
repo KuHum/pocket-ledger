@@ -116,6 +116,41 @@ class LedgerRepository(
         persist(data.copy(categories = data.categories + category, nextId = data.nextId + 1))
     }
 
+    /**
+     * Renames/recolours a category. Changing its direction is refused while
+     * transactions still point at it, since that would silently flip their meaning.
+     */
+    fun updateCategory(updated: Category): Boolean {
+        val data = _data.value
+        val existing = data.categories.firstOrNull { it.id == updated.id } ?: return false
+        val used = data.transactions.any { it.categoryId == updated.id }
+        if (used && updated.type != existing.type) return false
+        persist(
+            data.copy(categories = data.categories.map { if (it.id == updated.id) updated else it })
+        )
+        return true
+    }
+
+    /** Removes an unused category and any budgets attached to it. */
+    fun deleteCategory(id: Long): Boolean {
+        val data = _data.value
+        if (data.transactions.any { it.categoryId == id }) return false
+        persist(
+            data.copy(
+                categories = data.categories.filterNot { it.id == id },
+                budgets = data.budgets.filterNot { it.categoryId == id },
+            )
+        )
+        return true
+    }
+
+    fun transactionCountFor(categoryId: Long): Int =
+        _data.value.transactions.count { it.categoryId == categoryId }
+
+    fun setInitialBalance(cents: Long) {
+        persist(_data.value.copy(initialBalanceCents = cents.coerceAtLeast(0L)))
+    }
+
     fun clearAll() {
         persist(LedgerData(categories = defaultCategories(), seeded = true))
     }

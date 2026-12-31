@@ -4,7 +4,9 @@ An offline-first personal finance tracker for Android: log income and expenses,
 budget by category, and see where the money goes. No ads, no accounts, no
 telemetry — all data stays on the device.
 
-Built with Kotlin and Jetpack Compose, using the modern Android stack:
+The layout follows the familiar "monthly budget planner" pattern — orange
+chrome, two gauges, a summary grid, and a centred add button — rebuilt from
+scratch in Compose with original code and assets.
 
 | | |
 |---|---|
@@ -15,20 +17,39 @@ Built with Kotlin and Jetpack Compose, using the modern Android stack:
 
 ## Screenshots
 
-| Home | Add transaction | Budgets | Insights |
-|---|---|---|---|
-| ![Home](docs/screenshots/home.png) | ![Add](docs/screenshots/add-transaction.png) | ![Budgets](docs/screenshots/budgets.png) | ![Insights](docs/screenshots/insights.png) |
+| Home | Add expense | Insight |
+|---|---|---|
+| ![Home](docs/screenshots/home.png) | ![Add](docs/screenshots/add-transaction.png) | ![Insight](docs/screenshots/insights.png) |
+
+| Budgets | More | Menu |
+|---|---|---|
+| ![Budgets](docs/screenshots/budgets.png) | ![More](docs/screenshots/more.png) | ![Menu](docs/screenshots/drawer.png) |
+
+## How the numbers relate
+
+The summary cards mirror a monthly-planner model, so they always reconcile:
+
+| Figure | Formula |
+|---|---|
+| Net Disposable Income | initial balance + income |
+| Saving | net disposable − expenses |
+| Remaining to spend | total budgeted − expenses |
+| Provisional balance | saving − remaining to spend |
+| Income spent | expenses ÷ net disposable |
+| Budget spent | expenses ÷ total budgeted |
 
 ## Features
 
-Planned for the first milestone:
-
-- **Transactions** — add, edit and delete income and expenses with category, note and date
-- **Overview** — monthly balance, income and expense totals, transactions grouped by day
-- **Budgets** — a monthly limit per category, with progress at a glance
-- **Insights** — spending by category and a six-month trend
-- **Categories** — emoji, colour and type, with sensible defaults seeded on first run
-- **CSV export** — take your data with you
+- **Transactions** — income and expenses with category, description and date
+- **Overview** — initial balance, saving and budget gauges, six summary cards,
+  sortable/filterable list grouped by day or category
+- **Budgets** — a monthly limit per category with progress and overspend warnings
+- **Insight** — donut breakdown by category and a six-month income/expense trend
+- **Categories** — emoji, colour and direction, with guards against deleting
+  categories that still have transactions
+- **Search** — filter the month by category, note or amount
+- **CSV export** and a confirmed delete-all
+- **Period drawer** — jump to any of the last six months
 
 Deliberately out of scope: ads, cloud sync, bank connections, in-app purchases.
 
@@ -51,14 +72,18 @@ app/src/main/kotlin/dev/humphrey/pocketledger/
 ├── MainActivity.kt          # edge-to-edge entry point
 ├── Navigation.kt            # Navigation 3 host
 ├── NavigationKeys.kt        # serialisable routes
-├── data/                    # Room entities, DAOs, repository
+├── PocketLedgerApp.kt       # owns the repository
+├── data/                    # models, JSON repository
 └── ui/
-    ├── overview/            # monthly summary + transaction list
+    ├── main/                # chrome: top bar, drawer, bottom bar, add sheet
+    ├── overview/            # gauges, summary grid, transaction list
     ├── entry/               # add / edit transaction
     ├── budgets/             # per-category limits
-    ├── insights/            # charts
-    ├── settings/            # preferences and export
-    └── theme/               # Material 3 colours and type
+    ├── insights/            # donut and trend charts
+    ├── categories/          # category management
+    ├── more/                # initial balance, export, delete-all
+    ├── components/          # shared orange top bar
+    └── theme/               # palette sampled from the reference design
 ```
 
 ## CI

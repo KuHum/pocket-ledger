@@ -44,6 +44,8 @@ data class LedgerData(
     val budgets: List<Budget> = emptyList(),
     val nextId: Long = 1L,
     val seeded: Boolean = false,
+    /** Money already in the wallet before this ledger started. */
+    val initialBalanceCents: Long = 0L,
 ) {
     fun category(id: Long): Category? = categories.firstOrNull { it.id == id }
 

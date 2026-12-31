@@ -1,7 +1,9 @@
 package dev.humphrey.pocketledger.ui.insights
 
+import android.graphics.Paint
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,9 +20,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -32,6 +34,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,10 +45,14 @@ import dev.humphrey.pocketledger.data.LedgerData
 import dev.humphrey.pocketledger.ui.formatMoney
 import dev.humphrey.pocketledger.ui.monthLabel
 import dev.humphrey.pocketledger.ui.shortMonthLabel
+import dev.humphrey.pocketledger.ui.theme.GreenAccent
+import dev.humphrey.pocketledger.ui.theme.Lavender
+import dev.humphrey.pocketledger.ui.theme.Navy
+import dev.humphrey.pocketledger.ui.theme.NavyMuted
+import dev.humphrey.pocketledger.ui.theme.PinkAccent
+import dev.humphrey.pocketledger.ui.theme.TrackGrey
 import java.time.YearMonth
-import kotlin.math.roundToInt
-
-private val IncomeGreen = Color(0xFF2E7D32)
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun InsightsTab(
@@ -61,7 +69,7 @@ fun InsightsTab(
                 val category = data.category(id) ?: return@mapNotNull null
                 category to entries.sumOf { it.amountCents }
             }
-            .sortedByDescending { it.second }
+            .sortedBy { it.first.name.lowercase() }
     }
     val total = byCategory.sumOf { it.second }
 
@@ -76,56 +84,67 @@ fun InsightsTab(
     }
     val maxValue = trend.maxOfOrNull { maxOf(it.second, it.third) }?.coerceAtLeast(1L) ?: 1L
 
+    val dateFormatter = remember { DateTimeFormatter.ofPattern("dd/MM/yyyy") }
+
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier,
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { Text(monthLabel(month), style = MaterialTheme.typography.titleMedium) }
         item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                ),
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                DateChip(month.atDay(1).format(dateFormatter), Modifier.weight(1f))
+                DateChip(month.atEndOfMonth().format(dateFormatter), Modifier.weight(1f))
+            }
+        }
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .border(1.dp, TrackGrey, RoundedCornerShape(12.dp))
+                    .padding(16.dp),
             ) {
-                Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (total == 0L) {
-                        Text(
-                            "No spending recorded this month",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = 32.dp),
-                        )
-                    } else {
-                        Donut(byCategory, total)
-                        Spacer(Modifier.height(20.dp))
-                        byCategory.forEach { (category, amount) ->
-                            LegendRow(category, amount, total)
-                        }
+                Text("Expenditures", color = Color.Black, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(16.dp))
+                if (total == 0L) {
+                    Text(
+                        "No spending this month",
+                        color = NavyMuted,
+                        modifier = Modifier.padding(vertical = 48.dp),
+                    )
+                } else {
+                    PieWithLabels(byCategory, total)
+                    Spacer(Modifier.height(24.dp))
+                    byCategory.forEach { (category, amount) ->
+                        LegendRow(category, amount)
                     }
                 }
             }
         }
         item {
-            Text(
-                "Last six months",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-        }
-        item { TrendChart(trend, maxValue) }
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .border(1.dp, TrackGrey, RoundedCornerShape(12.dp))
+                    .padding(16.dp),
             ) {
-                LegendDot(IncomeGreen)
-                Text("Income", style = MaterialTheme.typography.labelSmall)
-                Spacer(Modifier.width(16.dp))
-                LegendDot(MaterialTheme.colorScheme.error)
-                Text("Expenses", style = MaterialTheme.typography.labelSmall)
+                Text("Progression", color = Color.Black, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(monthLabel(month), color = NavyMuted, fontSize = 13.sp)
+                Spacer(Modifier.height(16.dp))
+                TrendChart(trend, maxValue)
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Dot(GreenAccent)
+                    Text("Income", color = Navy, fontSize = 12.sp)
+                    Spacer(Modifier.width(18.dp))
+                    Dot(PinkAccent)
+                    Text("Expenses", color = Navy, fontSize = 12.sp)
+                }
             }
         }
         item { Spacer(Modifier.height(72.dp)) }
@@ -133,67 +152,99 @@ fun InsightsTab(
 }
 
 @Composable
-private fun Donut(segments: List<Pair<Category, Long>>, total: Long) {
-    Box(contentAlignment = Alignment.Center) {
-        Canvas(modifier = Modifier.size(180.dp)) {
-            val strokeWidth = 26.dp.toPx()
-            var startAngle = -90f
+private fun DateChip(text: String, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(Lavender)
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Default.DateRange, contentDescription = null, tint = NavyMuted, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(text, color = Navy, fontSize = 15.sp)
+    }
+}
+
+@Composable
+private fun PieWithLabels(segments: List<Pair<Category, Long>>, total: Long) {
+    Box(
+        modifier = Modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.size(280.dp)) {
+            val stroke = size.minDimension * 0.26f
+            val inset = stroke / 2
+            val arcSize = Size(size.width - stroke, size.height - stroke)
+            val radius = size.minDimension / 2 - inset
+
+            val paint = Paint().apply {
+                isAntiAlias = true
+                textSize = 12.sp.toPx()
+                textAlign = Paint.Align.CENTER
+                color = Navy.toArgb()
+            }
+
+            var start = -90f
             segments.forEach { (category, amount) ->
                 val sweep = 360f * amount.toFloat() / total.toFloat()
                 drawArc(
                     color = Color(category.color.toInt()),
-                    startAngle = startAngle,
-                    sweepAngle = (sweep - 1.5f).coerceAtLeast(0.5f),
+                    startAngle = start,
+                    sweepAngle = (sweep - 2f).coerceAtLeast(0.8f),
                     useCenter = false,
-                    style = Stroke(width = strokeWidth, cap = StrokeCap.Butt),
+                    topLeft = Offset(inset, inset),
+                    size = arcSize,
+                    style = Stroke(width = stroke, cap = StrokeCap.Butt),
                 )
-                startAngle += sweep
+                if (sweep >= 12f) {
+                    val mid = Math.toRadians((start + sweep / 2).toDouble())
+                    val x = center.x + (radius * Math.cos(mid)).toFloat()
+                    val y = center.y + (radius * Math.sin(mid)).toFloat() + paint.textSize / 3
+                    drawContext.canvas.nativeCanvas.drawText(
+                        String.format(java.util.Locale.US, "%.2f%%", 100.0 * amount / total),
+                        x,
+                        y,
+                        paint,
+                    )
+                }
+                start += sweep
             }
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Spent", style = MaterialTheme.typography.labelMedium)
-            Text(
-                formatMoney(total),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-            )
         }
     }
 }
 
 @Composable
-private fun LegendRow(category: Category, amount: Long, total: Long) {
-    val percent = (amount * 100.0 / total).roundToInt()
+private fun LegendRow(category: Category, amount: Long) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .size(12.dp)
-                .clip(CircleShape)
-                .background(Color(category.color.toInt())),
-        )
+        Dot(Color(category.color.toInt()))
         Text(
-            text = "${category.emoji}  ${category.name}",
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(start = 10.dp).weight(1f),
+            text = "${category.name} (${formatMoney(amount)})",
+            color = Navy,
+            fontSize = 15.sp,
         )
-        Text(
-            text = "$percent%",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(end = 12.dp),
-        )
-        Text(formatMoney(amount), style = MaterialTheme.typography.bodyMedium)
     }
+}
+
+@Composable
+private fun Dot(color: Color) {
+    Box(
+        modifier = Modifier
+            .padding(end = 10.dp)
+            .size(13.dp)
+            .clip(CircleShape)
+            .background(color),
+    )
 }
 
 @Composable
 private fun TrendChart(trend: List<Triple<YearMonth, Long, Long>>, maxValue: Long) {
     Row(
         modifier = Modifier.fillMaxWidth().height(150.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
         trend.forEach { (month, income, expense) ->
@@ -207,13 +258,13 @@ private fun TrendChart(trend: List<Triple<YearMonth, Long, Long>>, maxValue: Lon
                     verticalAlignment = Alignment.Bottom,
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
-                    Bar(income.toFloat() / maxValue, IncomeGreen)
-                    Bar(expense.toFloat() / maxValue, MaterialTheme.colorScheme.error)
+                    Bar(income.toFloat() / maxValue, GreenAccent)
+                    Bar(expense.toFloat() / maxValue, PinkAccent)
                 }
                 Text(
                     shortMonthLabel(month),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = NavyMuted,
+                    fontSize = 11.sp,
                     modifier = Modifier.padding(top = 6.dp),
                 )
             }
@@ -224,8 +275,6 @@ private fun TrendChart(trend: List<Triple<YearMonth, Long, Long>>, maxValue: Lon
 @Composable
 private fun Bar(fraction: Float, color: Color) {
     if (fraction <= 0f) {
-        // Nothing happened this month: leave the slot empty rather than
-        // drawing a sliver that reads as a tiny amount.
         Spacer(Modifier.width(9.dp))
     } else {
         Box(
@@ -236,15 +285,4 @@ private fun Bar(fraction: Float, color: Color) {
                 .background(color),
         )
     }
-}
-
-@Composable
-private fun LegendDot(color: Color) {
-    Box(
-        modifier = Modifier
-            .padding(end = 6.dp)
-            .size(10.dp)
-            .clip(CircleShape)
-            .background(color),
-    )
 }

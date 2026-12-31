@@ -34,6 +34,14 @@ class MoneyTest {
     }
 
     @Test
+    fun formatsWholeShillingsWithSignBeforeSymbol() {
+        assertEquals("USh0", dev.humphrey.pocketledger.ui.formatMoney(0))
+        assertEquals("USh13", dev.humphrey.pocketledger.ui.formatMoney(1250))
+        assertEquals("-USh13", dev.humphrey.pocketledger.ui.formatMoney(-1250))
+        assertEquals("USh1,216,000", dev.humphrey.pocketledger.ui.formatMoney(121_600_000))
+    }
+
+    @Test
     fun formatsForInput() {
         assertEquals("12", amountForInput(1200))
         assertEquals("12.34", amountForInput(1234))

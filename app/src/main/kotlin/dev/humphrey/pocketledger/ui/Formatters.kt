@@ -9,11 +9,18 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 
-/** Money is stored as integer cents; only the UI deals in decimals. */
-fun formatMoney(cents: Long): String = NumberFormat.getCurrencyInstance().format(cents / 100.0)
+/** Ugandan shillings are shown whole, matching the reference app's "USh1,216,000". */
+fun formatMoney(cents: Long): String {
+    // Round the magnitude so -12.5 and +12.5 both land on 13.
+    val whole = Math.round(kotlin.math.abs(cents) / 100.0)
+    val sign = if (cents < 0) "-" else ""
+    return sign + "USh" + NumberFormat.getIntegerInstance(Locale.US).format(whole)
+}
 
-fun currencySymbol(): String =
-    NumberFormat.getCurrencyInstance().currency?.symbol ?: "$"
+fun currencySymbol(): String = "USh"
+
+fun formatPercent(fraction: Double): String =
+    String.format(Locale.US, "%.2f%%", fraction * 100)
 
 fun amountForInput(cents: Long): String =
     if (cents % 100L == 0L) (cents / 100L).toString()
@@ -51,7 +58,7 @@ fun dayLabel(epochDay: Long): String {
 }
 
 fun dateLabel(date: LocalDate): String =
-    date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+    date.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
 
 /** Escapes a value for CSV output. */
 fun csvEscape(value: String): String =

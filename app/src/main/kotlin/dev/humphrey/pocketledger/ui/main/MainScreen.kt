@@ -1,52 +1,109 @@
 package dev.humphrey.pocketledger.ui.main
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDrawerState
+import android.app.Activity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.humphrey.pocketledger.data.EntryType
 import dev.humphrey.pocketledger.data.LedgerRepository
 import dev.humphrey.pocketledger.ui.LedgerViewModel
 import dev.humphrey.pocketledger.ui.budgets.BudgetsTab
+import dev.humphrey.pocketledger.ui.monthLabel
 import dev.humphrey.pocketledger.ui.insights.InsightsTab
+import dev.humphrey.pocketledger.ui.more.MoreTab
 import dev.humphrey.pocketledger.ui.overview.OverviewTab
-import dev.humphrey.pocketledger.ui.settings.SettingsTab
+import dev.humphrey.pocketledger.ui.theme.GreenAccent
+import dev.humphrey.pocketledger.ui.theme.Lavender
+import dev.humphrey.pocketledger.ui.theme.Navy
+import dev.humphrey.pocketledger.ui.theme.NavyMuted
+import dev.humphrey.pocketledger.ui.theme.Orange
+import dev.humphrey.pocketledger.ui.theme.PinkAccent
+import java.time.YearMonth
+import kotlinx.coroutines.launch
 
 enum class MainTab(val label: String, val icon: ImageVector) {
-    OVERVIEW("Home", Icons.Default.Home),
+    HOME("Home", Icons.Default.Home),
+    INSIGHT("Insight", Icons.Default.Star),
     BUDGETS("Budgets", Icons.Default.List),
-    INSIGHTS("Insights", Icons.Default.Star),
-    SETTINGS("Settings", Icons.Default.Settings),
+    MORE("More", Icons.Default.Settings),
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(
     repository: LedgerRepository,
-    onAddTransaction: () -> Unit,
+    onAddTransaction: (EntryType) -> Unit,
     onEditTransaction: (Long) -> Unit,
+    onManageCategories: () -> Unit,
 ) {
     val viewModel: LedgerViewModel = viewModel(
         factory = viewModelFactory { initializer { LedgerViewModel(repository) } }
@@ -54,62 +111,330 @@ fun MainScreen(
     val data by viewModel.data.collectAsStateWithLifecycle()
     val ready by viewModel.ready.collectAsStateWithLifecycle()
     val month by viewModel.month.collectAsStateWithLifecycle()
-    var tab by rememberSaveable { mutableStateOf(MainTab.OVERVIEW) }
 
-    Scaffold(
-        bottomBar = {
-            NavigationBar {
-                MainTab.entries.forEach { item ->
-                    NavigationBarItem(
-                        selected = tab == item,
-                        onClick = { tab = item },
-                        icon = { Icon(item.icon, contentDescription = item.label) },
-                        label = { Text(item.label) },
-                    )
+    var tab by rememberSaveable { mutableStateOf(MainTab.HOME) }
+    var showSheet by remember { mutableStateOf(false) }
+    var showSearch by remember { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+
+    // White status-bar icons over the orange header, dark ones over the drawer.
+    val view = LocalView.current
+    val activity = LocalContext.current as? Activity
+    LaunchedEffect(drawerState.isOpen) {
+        val window = activity?.window ?: return@LaunchedEffect
+        WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars =
+            drawerState.isOpen
+    }
+
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            DrawerContent(
+                month = month,
+                onSelectMonth = { picked ->
+                    viewModel.setMonth(picked)
+                    tab = MainTab.HOME
+                    scope.launch { drawerState.close() }
+                },
+                onAdd = {
+                    scope.launch { drawerState.close() }
+                    showSheet = true
+                },
+                onManageCategories = {
+                    scope.launch { drawerState.close() }
+                    onManageCategories()
+                },
+                onOpenSettings = {
+                    tab = MainTab.MORE
+                    scope.launch { drawerState.close() }
+                },
+            )
+        },
+    ) {
+        Scaffold(
+            containerColor = Color.White,
+            topBar = {
+                OrangeTopBar(
+                    title = monthLabel(month),
+                    onMenu = { scope.launch { drawerState.open() } },
+                    onSearch = { showSearch = true },
+                )
+            },
+            bottomBar = {
+                BottomBar(
+                    selected = tab,
+                    onSelect = { tab = it },
+                    onFab = { showSheet = true },
+                )
+            },
+        ) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                if (!ready) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("Loading…", color = NavyMuted)
+                    }
+                } else {
+                    when (tab) {
+                        MainTab.HOME -> OverviewTab(
+                            data = data,
+                            month = month,
+                            query = query,
+                            onEdit = onEditTransaction,
+                            onAdd = { showSheet = true },
+                            onSetInitialBalance = viewModel::setInitialBalance,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        MainTab.INSIGHT -> InsightsTab(
+                            data = data,
+                            month = month,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        MainTab.BUDGETS -> BudgetsTab(
+                            data = data,
+                            month = month,
+                            onSetBudget = viewModel::setBudget,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        MainTab.MORE -> MoreTab(
+                            data = data,
+                            month = month,
+                            onClearAll = viewModel::clearAll,
+                            onManageCategories = onManageCategories,
+                            onSetInitialBalance = viewModel::setInitialBalance,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
             }
-        },
-        floatingActionButton = {
-            if (tab == MainTab.OVERVIEW) {
-                FloatingActionButton(onClick = onAddTransaction) {
-                    Icon(Icons.Default.Add, contentDescription = "Add transaction")
-                }
-            }
-        },
-    ) { padding ->
-        if (!ready) {
-            Box(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentAlignment = Alignment.Center,
+        }
+    }
+
+    if (showSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showSheet = false },
+            containerColor = Color.White,
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 28.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
-                CircularProgressIndicator()
+                SheetAction("New Expense", Icons.Default.List) {
+                    showSheet = false
+                    onAddTransaction(EntryType.EXPENSE)
+                }
+                SheetAction("New Income", Icons.Default.Star) {
+                    showSheet = false
+                    onAddTransaction(EntryType.INCOME)
+                }
+                SheetAction("New Category", Icons.Default.Add) {
+                    showSheet = false
+                    onManageCategories()
+                }
             }
-        } else {
-            when (tab) {
-                MainTab.OVERVIEW -> OverviewTab(
-                    data = data,
-                    month = month,
-                    onShiftMonth = viewModel::shiftMonth,
-                    onEdit = onEditTransaction,
-                    modifier = Modifier.padding(padding),
+        }
+    }
+
+    if (showSearch) {
+        AlertDialog(
+            onDismissRequest = { showSearch = false },
+            title = { Text("Search transactions") },
+            text = {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    label = { Text("Category, note or amount") },
+                    singleLine = true,
                 )
-                MainTab.BUDGETS -> BudgetsTab(
-                    data = data,
-                    month = month,
-                    onSetBudget = viewModel::setBudget,
-                    modifier = Modifier.padding(padding),
+            },
+            confirmButton = {
+                TextButton(onClick = { showSearch = false }) { Text("Done") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        query = ""
+                        showSearch = false
+                    },
+                ) { Text("Clear") }
+            },
+        )
+    }
+}
+
+@Composable
+private fun OrangeTopBar(
+    title: String,
+    onMenu: () -> Unit,
+    onSearch: () -> Unit,
+) {
+    Surface(color = Orange) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .height(56.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onMenu) {
+                Icon(Icons.Default.Menu, contentDescription = "Menu", tint = Color.White)
+            }
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = title,
+                    color = Color.White,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center,
                 )
-                MainTab.INSIGHTS -> InsightsTab(
-                    data = data,
-                    month = month,
-                    modifier = Modifier.padding(padding),
+                Icon(
+                    Icons.Default.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = Color.White,
                 )
-                MainTab.SETTINGS -> SettingsTab(
-                    data = data,
-                    onClearAll = viewModel::clearAll,
-                    modifier = Modifier.padding(padding),
+            }
+            IconButton(onClick = onSearch) {
+                Icon(Icons.Default.Search, contentDescription = "Search", tint = Color.White)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BottomBar(
+    selected: MainTab,
+    onSelect: (MainTab) -> Unit,
+    onFab: () -> Unit,
+) {
+    Box {
+        NavigationBar(containerColor = Color.White, tonalElevation = 0.dp) {
+            MainTab.entries.forEach { item ->
+                NavigationBarItem(
+                    selected = selected == item,
+                    onClick = { onSelect(item) },
+                    icon = { Icon(item.icon, contentDescription = item.label) },
+                    label = { Text(item.label, fontSize = 11.sp) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Navy,
+                        selectedTextColor = Navy,
+                        unselectedIconColor = NavyMuted,
+                        unselectedTextColor = NavyMuted,
+                        indicatorColor = Lavender,
+                    ),
                 )
             }
         }
+        FloatingActionButton(
+            onClick = onFab,
+            modifier = Modifier.align(Alignment.TopCenter).offset(y = (-22).dp).size(56.dp),
+            containerColor = Orange,
+            contentColor = Color.White,
+            shape = CircleShape,
+        ) {
+            Icon(Icons.Default.Add, contentDescription = "Add")
+        }
+    }
+}
+
+@Composable
+private fun SheetAction(label: String, icon: ImageVector, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable(onClick = onClick)) {
+        Box(
+            modifier = Modifier.size(56.dp).clip(CircleShape).background(Lavender),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = Navy)
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(label, color = Navy, fontSize = 14.sp)
+    }
+}
+
+@Composable
+private fun DrawerContent(
+    month: YearMonth,
+    onSelectMonth: (YearMonth) -> Unit,
+    onAdd: () -> Unit,
+    onManageCategories: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.White)
+            .verticalScroll(rememberScrollState()),
+    ) {
+        Column(Modifier.background(Lavender).fillMaxWidth().padding(24.dp)) {
+            Text("Pocket Ledger", color = Orange, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+            Text("Monthly Budget Planner", color = Navy, fontSize = 15.sp)
+        }
+
+        Box(
+            modifier = Modifier
+                .padding(16.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(GreenAccent)
+                .clickable(onClick = onAdd)
+                .padding(vertical = 14.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("Add a transaction", color = Color.White, fontWeight = FontWeight.Medium)
+        }
+
+        (0..5).forEach { back ->
+            val item = month.minusMonths(back.toLong())
+            DrawerRow(
+                label = if (back == 0) "This month · ${monthLabel(item)}" else monthLabel(item),
+                icon = Icons.Default.DateRange,
+                highlighted = back == 0,
+                onClick = { onSelectMonth(item) },
+            )
+        }
+
+        Spacer(Modifier.height(8.dp))
+        DrawerRow("Categories", Icons.Default.List, onClick = onManageCategories)
+        DrawerRow("Settings", Icons.Default.Settings, onClick = onOpenSettings)
+
+        Spacer(Modifier.height(24.dp))
+        Text(
+            "Pocket Ledger 1.0 · offline, no ads",
+            color = NavyMuted,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(24.dp),
+        )
+    }
+}
+
+@Composable
+private fun DrawerRow(
+    label: String,
+    icon: ImageVector,
+    highlighted: Boolean = false,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = if (highlighted) Orange else Navy)
+        Spacer(Modifier.width(16.dp))
+        Text(
+            text = label,
+            color = if (highlighted) Orange else Navy,
+            fontSize = 17.sp,
+            fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Normal,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(Icons.Default.KeyboardArrowRight, contentDescription = null, tint = NavyMuted)
     }
 }
