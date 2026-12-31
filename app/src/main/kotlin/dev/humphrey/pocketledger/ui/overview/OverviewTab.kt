@@ -2,6 +2,7 @@ package dev.humphrey.pocketledger.ui.overview
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,8 +26,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Sell
+import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.UnfoldLess
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,6 +51,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -109,7 +114,7 @@ fun OverviewTab(
     var showExpense by rememberSaveable { mutableStateOf(true) }
     var editingInitial by remember { mutableStateOf(false) }
 
-    val incomeByCategory = remember(monthEntries, data.categories, query) {
+    val incomeByCategory = remember(monthEntries, data.categories, query, sortDescending) {
         monthEntries
             .filter { it.type == EntryType.INCOME }
             .groupBy { it.categoryId }
@@ -123,7 +128,7 @@ fun OverviewTab(
             .let { list -> if (sortDescending) list.sortedByDescending { it.second } else list.sortedBy { it.second } }
     }
 
-    val expenseBlocks = remember(monthEntries, data.categories, data.budgets, query, sortDescending) {
+    val expenseBlocks = remember(monthEntries, data.categories, data.budgets, query, sortDescending, onlyActive) {
         data.categories
             .filter { it.type == EntryType.EXPENSE }
             .mapNotNull { category ->
@@ -138,14 +143,13 @@ fun OverviewTab(
                 Triple(category, spent, planned)
             }
             .let { list ->
-                if (sortDescending) list.sortedByDescending { it.third }
-                else list.sortedBy { it.third }
+                if (sortDescending) list.sortedByDescending { it.third } else list.sortedBy { it.third }
             }
     }
 
     LazyColumn(
         modifier = modifier,
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item { InitialBalanceStrip(initial) { editingInitial = true } }
@@ -162,7 +166,7 @@ fun OverviewTab(
                     color = GreenAccent,
                     modifier = Modifier.weight(1f),
                 )
-                Box(Modifier.width(1.dp).height(160.dp).background(TrackGrey))
+                Box(Modifier.width(1.dp).height(140.dp).background(TrackGrey))
                 Gauge(
                     label = "Budget spent",
                     value = formatPercent(budgetSpent),
@@ -173,16 +177,16 @@ fun OverviewTab(
             }
         }
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     StatCard("Income spent", formatPercent(incomeSpent), GreenBorder, GreenTint, Modifier.weight(1f))
                     StatCard("Remaining to spend", formatMoney(remaining), PinkBorder, PinkTint, Modifier.weight(1f))
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     StatCard("Net Disposable Income", formatMoney(netDisposable), GreenBorder, GreenTint, Modifier.weight(1f))
                     StatCard("Provisional balance", formatMoney(provisional), PinkBorder, PinkTint, Modifier.weight(1f))
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     StatCard("Total Expenditure", formatMoney(expense), GreenBorder, GreenTint, Modifier.weight(1f))
                     StatCard("Total budgeted", formatMoney(budgeted), PinkBorder, PinkTint, Modifier.weight(1f))
                 }
@@ -192,18 +196,23 @@ fun OverviewTab(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                SquareAction(Icons.Default.List) { sortDescending = !sortDescending }
-                SquareAction(Icons.Default.KeyboardArrowUp) {
+                SquareAction(Icons.Default.SwapVert) { sortDescending = !sortDescending }
+                SquareAction(Icons.Default.UnfoldLess) {
                     val next = !(showIncome && showExpense)
                     showIncome = next
                     showExpense = next
                 }
                 OutlinedButton(
                     onClick = { filter = (filter + 1) % 3 },
-                    shape = RoundedCornerShape(6.dp),
+                    shape = RoundedCornerShape(4.dp),
+                    modifier = Modifier.height(32.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp),
+                    border = BorderStroke(1.dp, Navy.copy(alpha = 0.35f)),
                 ) {
+                    Icon(Icons.Default.Tune, contentDescription = null, tint = Navy, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(5.dp))
                     Text(
                         text = when (filter) {
                             1 -> "Expenses"
@@ -211,11 +220,15 @@ fun OverviewTab(
                             else -> "Filter"
                         },
                         color = Navy,
+                        fontSize = 11.sp,
                     )
                 }
-                SquareAction(Icons.Default.Star, tint = if (onlyActive) Orange else Navy) {
-                    onlyActive = !onlyActive
-                }
+                Spacer(Modifier.weight(1f))
+                SquareAction(
+                    Icons.Outlined.Sell,
+                    tint = if (onlyActive) GreenAccent else Navy,
+                    background = if (onlyActive) GreenTint else Lavender,
+                ) { onlyActive = !onlyActive }
             }
         }
 
@@ -235,8 +248,8 @@ fun OverviewTab(
                         Text(
                             "No income this month",
                             color = NavyMuted,
-                            fontSize = 14.sp,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
                         )
                     }
                 } else {
@@ -263,8 +276,8 @@ fun OverviewTab(
                         Text(
                             "No budgeted or spent categories this month",
                             color = NavyMuted,
-                            fontSize = 14.sp,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
                         )
                     }
                 } else {
@@ -283,10 +296,10 @@ fun OverviewTab(
 
         item {
             TextButton(onClick = onOpenTransactions, modifier = Modifier.fillMaxWidth()) {
-                Text("View all transactions", color = Orange)
+                Text("View all transactions", color = Orange, fontSize = 12.sp)
             }
         }
-        item { Spacer(Modifier.height(72.dp)) }
+        item { Spacer(Modifier.height(64.dp)) }
     }
 
     if (editingInitial) {
@@ -306,15 +319,15 @@ private fun InitialBalanceStrip(initial: Long, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(6.dp))
-            .border(1.dp, GreenBorder, RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(5.dp))
+            .border(1.dp, GreenBorder, RoundedCornerShape(5.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Initial balance", color = NavyMuted, fontSize = 15.sp)
-        Spacer(Modifier.width(14.dp))
-        Text(formatMoney(initial), color = Navy, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+        Text("Initial balance", color = NavyMuted, fontSize = 13.sp)
+        Spacer(Modifier.width(12.dp))
+        Text(formatMoney(initial), color = Navy, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -328,8 +341,8 @@ private fun Gauge(
 ) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(contentAlignment = Alignment.Center) {
-            Canvas(modifier = Modifier.size(150.dp)) {
-                val stroke = 13.dp.toPx()
+            Canvas(modifier = Modifier.size(132.dp)) {
+                val stroke = 12.dp.toPx()
                 val inset = stroke / 2
                 val arcSize = Size(size.width - stroke, size.height - stroke)
                 drawArc(
@@ -352,8 +365,8 @@ private fun Gauge(
                 )
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(label, color = Navy, fontSize = 13.sp)
-                Text(value, color = color, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(label, color = Navy, fontSize = 9.sp)
+                Text(value, color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -369,20 +382,20 @@ private fun StatCard(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(5.dp))
             .background(tint)
-            .border(1.dp, border, RoundedCornerShape(6.dp))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .border(1.dp, border, RoundedCornerShape(5.dp))
+            .padding(horizontal = 9.dp, vertical = 7.dp),
     ) {
         Text(
             label,
             color = NavyMuted,
-            fontSize = 11.sp,
+            fontSize = 9.sp,
             maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         )
-        Spacer(Modifier.height(4.dp))
-        Text(value, color = Navy, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Spacer(Modifier.height(2.dp))
+        Text(value, color = Navy, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -390,17 +403,18 @@ private fun StatCard(
 private fun SquareAction(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     tint: Color = Navy,
+    background: Color = Lavender,
     onClick: () -> Unit,
 ) {
     Box(
         modifier = Modifier
-            .size(40.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .background(Lavender)
+            .size(32.dp)
+            .clip(RoundedCornerShape(5.dp))
+            .background(background)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = tint)
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(17.dp))
     }
 }
 
@@ -415,24 +429,31 @@ private fun SectionHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(6.dp))
             .background(Lavender)
-            .padding(start = 8.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+            .padding(start = 6.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onToggle) {
-            Icon(
-                if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                contentDescription = null,
-                tint = Orange,
-            )
-        }
+        Icon(
+            if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+            contentDescription = null,
+            tint = Orange,
+            modifier = Modifier.size(18.dp).clickable(onClick = onToggle),
+        )
+        Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, color = Orange, fontSize = 15.sp)
-            Text(formatMoney(total), color = Orange, fontSize = 16.sp)
+            Text(title, color = Orange, fontSize = 10.sp)
+            Text(formatMoney(total), color = Orange, fontSize = 12.sp)
         }
-        IconButton(onClick = onAdd) {
-            Icon(Icons.Default.Add, contentDescription = "Add", tint = GreenAccent)
+        Box(
+            modifier = Modifier
+                .size(26.dp)
+                .clip(RoundedCornerShape(5.dp))
+                .border(1.5.dp, GreenAccent, RoundedCornerShape(5.dp))
+                .clickable(onClick = onAdd),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Default.Add, contentDescription = "Add", tint = GreenAccent, modifier = Modifier.size(16.dp))
         }
     }
 }
@@ -443,26 +464,26 @@ private fun IncomeRow(category: Category, amount: Long, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 10.dp),
+            .padding(horizontal = 6.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            modifier = Modifier.size(44.dp).clip(CircleShape).background(Color(category.color.toInt())),
+            modifier = Modifier.size(34.dp).clip(CircleShape).background(Color(category.color.toInt())),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 category.name.take(1).uppercase(),
                 color = Color.White,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 18.sp,
+                fontSize = 14.sp,
             )
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text(category.name, color = Navy, fontSize = 16.sp)
-            Text("Income", color = NavyMuted, fontSize = 13.sp)
+            Text(category.name, color = Navy, fontSize = 13.sp)
+            Text("Income", color = NavyMuted, fontSize = 10.sp)
         }
-        Text(formatMoney(amount), color = Navy, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        Text(formatMoney(amount), color = Navy, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -478,31 +499,45 @@ private fun BudgetBlock(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onOpen)
-            .padding(horizontal = 8.dp, vertical = 10.dp),
+            .padding(horizontal = 6.dp, vertical = 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(category.name, color = Navy, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            IconButton(onClick = onAdd) {
-                Icon(Icons.Default.Add, contentDescription = "Add", tint = GreenAccent)
+            Text(
+                category.name,
+                color = Navy,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+            )
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(RoundedCornerShape(5.dp))
+                    .border(1.5.dp, GreenAccent, RoundedCornerShape(5.dp))
+                    .clickable(onClick = onAdd),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Default.Add, contentDescription = "Add", tint = GreenAccent, modifier = Modifier.size(15.dp))
             }
         }
+        Spacer(Modifier.height(4.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             MiniStat("Budget Spent", formatMoney(spent))
             MiniStat("Budget Planned", formatMoney(planned), bold = true)
             MiniStat("Remaining", formatMoney(planned - spent))
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(7.dp))
         if (planned > 0) {
             BudgetBar(spent = spent, planned = planned)
         } else {
             Text(
                 "No budget set — add one in Budgets",
                 color = NavyMuted,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(vertical = 4.dp),
+                fontSize = 10.sp,
+                modifier = Modifier.padding(vertical = 2.dp),
             )
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(8.dp))
         Box(Modifier.fillMaxWidth().height(1.dp).background(TrackGrey))
     }
 }
@@ -510,11 +545,11 @@ private fun BudgetBlock(
 @Composable
 private fun MiniStat(label: String, value: String, bold: Boolean = false) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, color = NavyMuted, fontSize = 12.sp)
+        Text(label, color = NavyMuted, fontSize = 9.sp)
         Text(
             value,
             color = Navy,
-            fontSize = 16.sp,
+            fontSize = 12.sp,
             fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
         )
     }
@@ -522,9 +557,8 @@ private fun MiniStat(label: String, value: String, bold: Boolean = false) {
 
 @Composable
 private fun BudgetBar(spent: Long, planned: Long) {
-    val fraction = if (planned > 0) spent.toDouble() / planned else if (spent > 0) 1.0 else 0.0
+    val fraction = if (planned > 0) spent.toDouble() / planned else 0.0
     val color = when {
-        planned == 0L && spent == 0L -> TrackGrey
         fraction > 1.0 -> DangerRed
         fraction >= 0.999 -> WarningYellow
         else -> GreenAccent
@@ -540,21 +574,23 @@ private fun BudgetBar(spent: Long, planned: Long) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(20.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(TrackGrey),
+            .height(12.dp)
+            .background(TrackGrey, RoundedCornerShape(6.dp)),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth(fraction.coerceIn(0.0, 1.0).toFloat())
-                .height(20.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(color),
+                .height(12.dp)
+                .background(color, RoundedCornerShape(6.dp)),
         )
         Text(
             text = label,
             color = textColor,
-            fontSize = 12.sp,
+            style = TextStyle(
+                fontSize = 8.sp,
+                lineHeight = 8.sp,
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+            ),
             modifier = Modifier.align(Alignment.Center),
         )
     }
@@ -575,9 +611,9 @@ private fun InitialBalanceDialog(
                 Text(
                     "Money already in the wallet before this ledger starts.",
                     color = NavyMuted,
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(10.dp))
                 OutlinedTextField(
                     value = text,
                     onValueChange = { input ->

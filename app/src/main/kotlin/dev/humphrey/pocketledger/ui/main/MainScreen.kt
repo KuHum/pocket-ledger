@@ -1,5 +1,6 @@
 package dev.humphrey.pocketledger.ui.main
 
+import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -36,19 +38,14 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
-import android.app.Activity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -77,16 +74,16 @@ import dev.humphrey.pocketledger.data.EntryType
 import dev.humphrey.pocketledger.data.LedgerRepository
 import dev.humphrey.pocketledger.ui.LedgerViewModel
 import dev.humphrey.pocketledger.ui.budgets.BudgetsTab
-import dev.humphrey.pocketledger.ui.monthLabel
 import dev.humphrey.pocketledger.ui.insights.InsightsTab
+import dev.humphrey.pocketledger.ui.monthLabel
 import dev.humphrey.pocketledger.ui.more.MoreTab
 import dev.humphrey.pocketledger.ui.overview.OverviewTab
+import dev.humphrey.pocketledger.ui.theme.Divider
 import dev.humphrey.pocketledger.ui.theme.GreenAccent
 import dev.humphrey.pocketledger.ui.theme.Lavender
 import dev.humphrey.pocketledger.ui.theme.Navy
 import dev.humphrey.pocketledger.ui.theme.NavyMuted
 import dev.humphrey.pocketledger.ui.theme.Orange
-import dev.humphrey.pocketledger.ui.theme.PinkAccent
 import java.time.YearMonth
 import kotlinx.coroutines.launch
 
@@ -120,7 +117,6 @@ fun MainScreen(
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
 
-    // White status-bar icons over the orange header, dark ones over the drawer.
     val view = LocalView.current
     val activity = LocalContext.current as? Activity
     LaunchedEffect(drawerState.isOpen) {
@@ -139,17 +135,17 @@ fun MainScreen(
                     tab = MainTab.HOME
                     scope.launch { drawerState.close() }
                 },
-                onAdd = {
+                onCreateBudget = {
+                    tab = MainTab.BUDGETS
                     scope.launch { drawerState.close() }
-                    showSheet = true
-                },
-                onManageCategories = {
-                    scope.launch { drawerState.close() }
-                    onManageCategories()
                 },
                 onOpenTransactions = {
                     scope.launch { drawerState.close() }
                     onOpenTransactions()
+                },
+                onManageCategories = {
+                    scope.launch { drawerState.close() }
+                    onManageCategories()
                 },
                 onOpenSettings = {
                     tab = MainTab.MORE
@@ -222,7 +218,7 @@ fun MainScreen(
             containerColor = Color.White,
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 28.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 24.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
                 SheetAction("New Expense", Icons.Default.List) {
@@ -276,14 +272,16 @@ private fun OrangeTopBar(
 ) {
     Surface(color = Orange) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .height(56.dp),
+            modifier = Modifier.fillMaxWidth().statusBarsPadding().height(50.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onMenu) {
-                Icon(Icons.Default.Menu, contentDescription = "Menu", tint = Color.White)
+                Icon(
+                    Icons.Default.Menu,
+                    contentDescription = "Menu",
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp),
+                )
             }
             Row(
                 modifier = Modifier.weight(1f),
@@ -293,7 +291,7 @@ private fun OrangeTopBar(
                 Text(
                     text = title,
                     color = Color.White,
-                    fontSize = 20.sp,
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.Center,
                 )
@@ -301,10 +299,16 @@ private fun OrangeTopBar(
                     Icons.Default.KeyboardArrowDown,
                     contentDescription = null,
                     tint = Color.White,
+                    modifier = Modifier.size(18.dp),
                 )
             }
             IconButton(onClick = onSearch) {
-                Icon(Icons.Default.Search, contentDescription = "Search", tint = Color.White)
+                Icon(
+                    Icons.Default.Search,
+                    contentDescription = "Search",
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp),
+                )
             }
         }
     }
@@ -317,31 +321,46 @@ private fun BottomBar(
     onFab: () -> Unit,
 ) {
     Box {
-        NavigationBar(containerColor = Color.White, tonalElevation = 0.dp) {
-            MainTab.entries.forEach { item ->
-                NavigationBarItem(
-                    selected = selected == item,
-                    onClick = { onSelect(item) },
-                    icon = { Icon(item.icon, contentDescription = item.label) },
-                    label = { Text(item.label, fontSize = 11.sp) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = Navy,
-                        selectedTextColor = Navy,
-                        unselectedIconColor = NavyMuted,
-                        unselectedTextColor = NavyMuted,
-                        indicatorColor = Lavender,
-                    ),
-                )
+        Column(Modifier.background(Color.White).navigationBarsPadding()) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Divider))
+            Row(
+                modifier = Modifier.fillMaxWidth().height(58.dp).background(Color.White),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MainTab.entries.forEach { item ->
+                    val isSelected = selected == item
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { onSelect(item) }
+                            .padding(top = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Icon(
+                            item.icon,
+                            contentDescription = item.label,
+                            tint = if (isSelected) Navy else NavyMuted,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            item.label,
+                            fontSize = 9.sp,
+                            color = if (isSelected) Navy else NavyMuted,
+                            fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
+                        )
+                    }
+                }
             }
         }
         FloatingActionButton(
             onClick = onFab,
-            modifier = Modifier.align(Alignment.TopCenter).offset(y = (-22).dp).size(56.dp),
+            modifier = Modifier.align(Alignment.TopCenter).offset(y = (-18).dp).size(48.dp),
             containerColor = Orange,
             contentColor = Color.White,
             shape = CircleShape,
         ) {
-            Icon(Icons.Default.Add, contentDescription = "Add")
+            Icon(Icons.Default.Add, contentDescription = "Add", modifier = Modifier.size(22.dp))
         }
     }
 }
@@ -350,13 +369,13 @@ private fun BottomBar(
 private fun SheetAction(label: String, icon: ImageVector, onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable(onClick = onClick)) {
         Box(
-            modifier = Modifier.size(56.dp).clip(CircleShape).background(Lavender),
+            modifier = Modifier.size(48.dp).clip(CircleShape).background(Lavender),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = Navy)
+            Icon(icon, contentDescription = null, tint = Navy, modifier = Modifier.size(22.dp))
         }
-        Spacer(Modifier.height(8.dp))
-        Text(label, color = Navy, fontSize = 14.sp)
+        Spacer(Modifier.height(6.dp))
+        Text(label, color = Navy, fontSize = 12.sp)
     }
 }
 
@@ -364,9 +383,9 @@ private fun SheetAction(label: String, icon: ImageVector, onClick: () -> Unit) {
 private fun DrawerContent(
     month: YearMonth,
     onSelectMonth: (YearMonth) -> Unit,
-    onAdd: () -> Unit,
-    onManageCategories: () -> Unit,
+    onCreateBudget: () -> Unit,
     onOpenTransactions: () -> Unit,
+    onManageCategories: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     Column(
@@ -375,22 +394,35 @@ private fun DrawerContent(
             .background(Color.White)
             .verticalScroll(rememberScrollState()),
     ) {
-        Column(Modifier.background(Lavender).fillMaxWidth().padding(24.dp)) {
-            Text("Pocket Ledger", color = Orange, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
-            Text("Monthly Budget Planner", color = Navy, fontSize = 15.sp)
+        Row(
+            modifier = Modifier.background(Lavender).fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier.size(52.dp).clip(CircleShape).background(Color.White),
+                contentAlignment = Alignment.Center,
+            ) {
+                // Placeholder until the generated logo is dropped in.
+                Text("\uD83D\uDCB0", fontSize = 24.sp)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text("Pocket Ledger", color = Orange, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                Text("Monthly Budget Planner", color = Navy, fontSize = 12.sp)
+            }
         }
 
         Box(
             modifier = Modifier
-                .padding(16.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(8.dp))
                 .background(GreenAccent)
-                .clickable(onClick = onAdd)
-                .padding(vertical = 14.dp),
+                .clickable(onClick = onCreateBudget)
+                .padding(vertical = 12.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text("Add a transaction", color = Color.White, fontWeight = FontWeight.Medium)
+            Text("Create a budget", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         }
 
         val current = YearMonth.now()
@@ -404,18 +436,18 @@ private fun DrawerContent(
             )
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         DrawerSection("Manage")
         DrawerRow("My transactions", Icons.Default.List, onClick = onOpenTransactions)
         DrawerRow("Categories", Icons.Default.List, onClick = onManageCategories)
         DrawerRow("Settings", Icons.Default.Settings, onClick = onOpenSettings)
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(20.dp))
         Text(
             "Pocket Ledger 1.0 · offline, no ads",
             color = NavyMuted,
-            fontSize = 12.sp,
-            modifier = Modifier.padding(24.dp),
+            fontSize = 11.sp,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
         )
     }
 }
@@ -431,19 +463,29 @@ private fun DrawerRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 16.dp),
+            .padding(horizontal = 18.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, tint = if (highlighted) Orange else Navy)
-        Spacer(Modifier.width(16.dp))
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = if (highlighted) Orange else Navy,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(14.dp))
         Text(
             text = label,
             color = if (highlighted) Orange else Navy,
-            fontSize = 17.sp,
+            fontSize = 14.sp,
             fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Normal,
             modifier = Modifier.weight(1f),
         )
-        Icon(Icons.Default.KeyboardArrowRight, contentDescription = null, tint = NavyMuted)
+        Icon(
+            Icons.Default.KeyboardArrowRight,
+            contentDescription = null,
+            tint = NavyMuted,
+            modifier = Modifier.size(18.dp),
+        )
     }
 }
 
@@ -452,7 +494,7 @@ private fun DrawerSection(title: String) {
     Text(
         text = title,
         color = Orange.copy(alpha = 0.6f),
-        fontSize = 13.sp,
-        modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp),
+        fontSize = 11.sp,
+        modifier = Modifier.padding(start = 18.dp, top = 12.dp, bottom = 2.dp),
     )
 }
